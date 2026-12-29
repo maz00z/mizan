@@ -235,7 +235,7 @@ function searchCompanies(
     else if (ticker.startsWith(q)) score = 80;
     else if (name.includes(q)) score = 60;
     else if (ticker.includes(q)) score = 40;
-    else if (industry.includes(q)) score = 20;
+    else if (q.length >= 4 && industry.includes(q)) score = 20;
     if (score > 0) {
       scored.push({ score, row, meta });
     }

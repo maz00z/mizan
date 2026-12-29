@@ -76,6 +76,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -469,6 +473,11 @@ a {
   justify-content: space-between;
   gap: 8px;
   font-variant-numeric: tabular-nums;
+}
+
+.ratio-top .mono {
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .ratio-sub {

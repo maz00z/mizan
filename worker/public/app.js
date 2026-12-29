@@ -73,7 +73,7 @@ function filteredRows() {
     return (
       row.ticker.toLowerCase().includes(q) ||
       row.company_name.toLowerCase().includes(q) ||
-      (meta?.industry || "").toLowerCase().includes(q)
+      (q.length >= 4 && (meta?.industry || "").toLowerCase().includes(q))
     );
   });
   return rows;
