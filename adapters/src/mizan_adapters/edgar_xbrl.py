@@ -17,9 +17,12 @@ from mizan_adapters.models import ByodMarketCap, FilingSnapshot, StrDecimal
 SEC_USER_AGENT = "mizan-oss research@mizan-oss.org"
 SEC_COMPANYFACTS_URL_TEMPLATE = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik:010d}.json"
 ANNUAL_FORMS: frozenset[str] = frozenset({"10-K", "10-K/A", "20-F", "20-F/A"})
+INTERIM_FORMS: frozenset[str] = frozenset({"10-Q", "10-Q/A", "S-1", "S-1/A"})
 TREASURY_CASH_DOUBT_RATIO = Decimal("0.05")
 MIN_ANNUAL_DURATION_DAYS = 300
 MAX_ANNUAL_DURATION_DAYS = 385
+MIN_INTERIM_DURATION_DAYS = 60
+MAX_INTERIM_DURATION_DAYS = 305
 
 
 def _coerce_sec_decimal(value: Decimal | int | float | str) -> Decimal:
@@ -75,7 +78,7 @@ class SelectedFact(BaseModel):
     entry: SecFactEntry
 
 
-def _find_annual_anchor(company_facts: SecCompanyFacts, unit: str) -> SecFactEntry:
+def _find_filing_anchor(company_facts: SecCompanyFacts, unit: str) -> tuple[SecFactEntry, bool]:
     us_gaap = company_facts.facts.get("us-gaap", {})
     anchor_tags = (
         "Assets",
@@ -83,7 +86,7 @@ def _find_annual_anchor(company_facts: SecCompanyFacts, unit: str) -> SecFactEnt
         "Revenues",
         "StockholdersEquity",
     )
-    candidates: list[SecFactEntry] = []
+    annual_candidates: list[SecFactEntry] = []
     for tag in anchor_tags:
         concept = us_gaap.get(tag)
         if concept is None:
@@ -94,12 +97,23 @@ def _find_annual_anchor(company_facts: SecCompanyFacts, unit: str) -> SecFactEnt
                     days = (entry.end - entry.start).days
                     if not (MIN_ANNUAL_DURATION_DAYS <= days <= MAX_ANNUAL_DURATION_DAYS):
                         continue
-                candidates.append(entry)
-    if not candidates:
+                annual_candidates.append(entry)
+    if annual_candidates:
+        return max(annual_candidates, key=lambda e: (e.end, e.filed or date.min, e.accn or "")), False
+
+    interim_candidates: list[SecFactEntry] = []
+    for tag in anchor_tags:
+        concept = us_gaap.get(tag)
+        if concept is None:
+            continue
+        for entry in concept.units.get(unit, []):
+            if entry.form in INTERIM_FORMS:
+                interim_candidates.append(entry)
+    if not interim_candidates:
         raise EdgarFetchError(
-            f"No annual 10-K/20-F FY anchor facts found for CIK {company_facts.cik:010d}"
+            f"No annual 10-K/20-F or interim 10-Q/S-1 XBRL anchor facts found for CIK {company_facts.cik:010d}"
         )
-    return max(candidates, key=lambda e: (e.end, e.filed or date.min, e.accn or ""))
+    return max(interim_candidates, key=lambda e: (e.end, e.filed or date.min, e.accn or "")), True
 
 
 def _select_instant_fact(
@@ -108,6 +122,7 @@ def _select_instant_fact(
     unit: str,
     target_end: date,
     target_accn: str,
+    allowed_forms: frozenset[str] = ANNUAL_FORMS,
 ) -> SelectedFact | None:
     for tolerance_days in (0, 7):
         for taxonomy, tag in tag_candidates:
@@ -118,7 +133,7 @@ def _select_instant_fact(
                 entry
                 for entry in concept.units.get(unit, [])
                 if entry.start is None
-                and entry.form in ANNUAL_FORMS
+                and entry.form in allowed_forms
                 and abs((entry.end - target_end).days) <= tolerance_days
             ]
             if matches:
@@ -141,6 +156,9 @@ def _select_duration_fact(
     unit: str,
     target_end: date,
     target_accn: str,
+    allowed_forms: frozenset[str] = ANNUAL_FORMS,
+    min_days: int = MIN_ANNUAL_DURATION_DAYS,
+    max_days: int = MAX_ANNUAL_DURATION_DAYS,
 ) -> SelectedFact | None:
     for tolerance_days in (0, 7):
         for taxonomy, tag in tag_candidates:
@@ -149,10 +167,10 @@ def _select_duration_fact(
                 continue
             matches: list[SecFactEntry] = []
             for entry in concept.units.get(unit, []):
-                if entry.start is None or entry.form not in ANNUAL_FORMS:
+                if entry.start is None or entry.form not in allowed_forms:
                     continue
                 days = (entry.end - entry.start).days
-                if not (MIN_ANNUAL_DURATION_DAYS <= days <= MAX_ANNUAL_DURATION_DAYS):
+                if not (min_days <= days <= max_days):
                     continue
                 if abs((entry.end - target_end).days) <= tolerance_days:
                     matches.append(entry)
@@ -170,17 +188,58 @@ def _select_duration_fact(
     return None
 
 
+def build_prospectus_placeholder_snapshot(
+    byod: ByodMarketCap,
+    source_url: str | None = None,
+    note: str = "No structured us-gaap XBRL facts published on SEC EDGAR CompanyFacts yet (e.g. recent IPO prospectus only).",
+) -> FilingSnapshot:
+    resolved_url = source_url or f"https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK={byod.cik:010d}&type=&dateb=&owner=include&count=40"
+    return FilingSnapshot(
+        ticker=byod.ticker,
+        company_name=byod.company_name or byod.ticker,
+        exchange=byod.exchange,
+        currency=byod.currency,
+        fiscal_period="IPO / Prospectus Pending XBRL",
+        filing_date=byod.as_of_date,
+        source="SEC EDGAR (No XBRL CompanyFacts Yet)",
+        source_url=resolved_url,
+        industry=byod.industry,
+        gics_group=byod.gics_group,
+        business_summary=byod.business_summary,
+        facts={
+            "market_cap": byod.market_cap,
+            "market_cap_24m_avg": byod.market_cap_24m_avg or byod.market_cap,
+            "non_interest_cash": byod.non_interest_cash or Decimal("0"),
+            "non_permissible_activity_revenue": byod.non_permissible_activity_revenue,
+        },
+        unverified_flags=["prospectus_no_xbrl_facts", "treasury_cash_footnote"],
+        provenance_notes={
+            "market_cap": f"{byod.provenance_note} (as_of={byod.as_of_date.isoformat()})",
+            "xbrl_status": note,
+        },
+        interest_excluded_from_activity_revenue=True,
+    )
+
+
 def normalize_company_facts(
     company_facts: SecCompanyFacts,
     byod: ByodMarketCap,
     source_url: str | None = None,
 ) -> FilingSnapshot:
     unit = byod.currency
-    anchor = _find_annual_anchor(company_facts, unit)
+    anchor, is_interim = _find_filing_anchor(company_facts, unit)
+    allowed_forms = INTERIM_FORMS if is_interim else ANNUAL_FORMS
+    min_dur = MIN_INTERIM_DURATION_DAYS if is_interim else MIN_ANNUAL_DURATION_DAYS
+    max_dur = MAX_INTERIM_DURATION_DAYS if is_interim else MAX_ANNUAL_DURATION_DAYS
     target_end = anchor.end
     target_accn = anchor.accn or ""
     target_fy = anchor.fy if anchor.fy is not None else target_end.year
     filing_date = anchor.filed if anchor.filed is not None else target_end
+    fiscal_period = (
+        f"{anchor.fp or 'Interim'}-{target_end.year} ({anchor.form or '10-Q'})"
+        if is_interim
+        else f"FY{target_fy}"
+    )
 
     provenance_notes: dict[str, str] = {
         "market_cap": f"{byod.provenance_note} (as_of={byod.as_of_date.isoformat()})",
@@ -188,12 +247,17 @@ def normalize_company_facts(
         "period_end": target_end.isoformat(),
     }
     unverified_flags: list[str] = []
+    if is_interim:
+        unverified_flags.append("interim_or_ipo_filing")
+        provenance_notes["interim_filing_source"] = f"{anchor.form} ending {target_end.isoformat()}"
 
     def require_instant(
         fact_name: str,
         tags: tuple[tuple[str, str], ...],
     ) -> Decimal:
-        selected = _select_instant_fact(company_facts, tags, unit, target_end, target_accn)
+        selected = _select_instant_fact(
+            company_facts, tags, unit, target_end, target_accn, allowed_forms
+        )
         if selected is None:
             raise EdgarFetchError(
                 f"{byod.ticker}: missing required XBRL fact {fact_name} across {tags}"
@@ -205,8 +269,11 @@ def normalize_company_facts(
         fact_name: str,
         tags: tuple[tuple[str, str], ...],
         fact_unit: str = unit,
+        forms: frozenset[str] | None = None,
     ) -> Decimal | None:
-        selected = _select_instant_fact(company_facts, tags, fact_unit, target_end, target_accn)
+        selected = _select_instant_fact(
+            company_facts, tags, fact_unit, target_end, target_accn, forms or allowed_forms
+        )
         if selected is None:
             return None
         provenance_notes[fact_name] = selected.tag
@@ -217,7 +284,16 @@ def normalize_company_facts(
         tags: tuple[tuple[str, str], ...],
         fact_unit: str = unit,
     ) -> Decimal | None:
-        selected = _select_duration_fact(company_facts, tags, fact_unit, target_end, target_accn)
+        selected = _select_duration_fact(
+            company_facts,
+            tags,
+            fact_unit,
+            target_end,
+            target_accn,
+            allowed_forms,
+            min_dur,
+            max_dur,
+        )
         if selected is None:
             return None
         provenance_notes[fact_name] = selected.tag
@@ -254,8 +330,21 @@ def normalize_company_facts(
             ("us-gaap", "ShortTermInvestments"),
             ("us-gaap", "MarketableSecuritiesCurrent"),
             ("us-gaap", "AvailableForSaleSecuritiesDebtSecuritiesCurrent"),
+            ("us-gaap", "AvailableForSaleSecuritiesDebtSecurities"),
+            ("us-gaap", "AvailableForSaleSecuritiesCurrent"),
+            ("us-gaap", "MarketableSecurities"),
         ),
     )
+    if sti is None:
+        sti = optional_instant(
+            "short_term_investments",
+            (
+                ("us-gaap", "MarketableSecuritiesCurrent"),
+                ("us-gaap", "AvailableForSaleSecuritiesDebtSecurities"),
+                ("us-gaap", "ShortTermInvestments"),
+            ),
+            forms=ANNUAL_FORMS | INTERIM_FORMS,
+        )
     if cash_equiv is not None and sti is not None:
         cash_and_sti = cash_equiv + sti
         provenance_notes["cash_and_sti"] = (
@@ -478,7 +567,7 @@ def normalize_company_facts(
         company_name=company_name,
         exchange=byod.exchange,
         currency=byod.currency,
-        fiscal_period=f"FY{target_fy}",
+        fiscal_period=fiscal_period,
         filing_date=filing_date,
         source=f"SEC EDGAR CompanyFacts XBRL ({anchor.form})",
         source_url=resolved_url,

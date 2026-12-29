@@ -8,6 +8,8 @@
 
 > **Not a Fatwa · Not Financial Advice · Public-Data-Only.** `mizan` mechanically applies versioned quantitative rules to user-supplied public filings (SEC EDGAR XBRL, ASX/public disclosures) with zero proprietary vendor scraping (no Yahoo Finance, no FMP). Always consult a qualified Shariah scholar and licensed advisor before acting.
 
+> **Live Matrix, REST API & Remote MCP:** Browse the 32-company SEC EDGAR Divergence Matrix at **[mizan.mazen.au](https://mizan.mazen.au)** · Remote read-only MCP endpoint: **`https://mizan.mazen.au/mcp`** (`POST` JSON-RPC 2.0) · OpenAPI 3.1 schema: **[`https://mizan.mazen.au/openapi.json`](https://mizan.mazen.au/openapi.json)**.
+
 ### Instant Proof (Live SEC EDGAR 5-Ticker Divergence Matrix)
 
 ```bash

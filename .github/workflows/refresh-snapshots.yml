@@ -1,0 +1,39 @@
+name: Refresh Public Snapshots
+
+on:
+  schedule:
+    - cron: "0 2 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: astral-sh/setup-uv@v5
+      - name: Sync adapters
+        working-directory: adapters
+        run: uv sync --all-groups
+      - name: Build Top-US SEC EDGAR snapshot bundle
+        working-directory: adapters
+        run: |
+          uv run python -m mizan_adapters.batch_snapshot \
+            --byod ../examples/top_us_byod_caps.json \
+            --snapshots-out ../examples/top_us_snapshots.json \
+            --bundle-out ../examples/public_matrix_bundle.json \
+            --repo-root .. \
+            --delay 0.25
+      - name: Commit updated bundle if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add examples/top_us_snapshots.json examples/public_matrix_bundle.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(snapshots): weekly SEC EDGAR refresh"
+            git push
+          fi

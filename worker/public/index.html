@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>mizan — Auditable Shariah Stock Compliance from Official Filings</title>
+  <meta name="description" content="Check Shariah stock compliance from official SEC EDGAR filings. One verdict per standard (AAOIFI SS 21/59 and DJIM Feb 2026), never merged. Flags unverified footnotes honestly instead of guessing. Not a fatwa.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">mizan</span>
+      </div>
+      <div class="topbar-meta">
+        <span class="status-pill">
+          <span class="status-dot ok" id="bundle-dot" aria-hidden="true"></span>
+          <span id="bundle-meta">Loading filings</span>
+        </span>
+        <a href="https://github.com/maz00z/mizan" class="nav-link" target="_blank" rel="noopener">GitHub</a>
+        <a href="/openapi.json" class="nav-link" target="_blank" rel="noopener">API</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="shell">
+    <section class="hero" aria-labelledby="hero-title">
+      <h1 id="hero-title">Check Shariah stock compliance from official filings</h1>
+      <p class="hero-sub">One verdict per standard, never merged into a black box. Flags unverified cash or IPO footnotes honestly instead of guessing. <strong>Not a fatwa or investment advice.</strong></p>
+      <div class="search-row">
+        <input
+          type="search"
+          id="search-input"
+          class="search-input"
+          placeholder="Search Tesla, Alphabet, Nvidia, SpaceX, Apple…"
+          aria-label="Search company name or ticker"
+          autocomplete="off"
+        >
+        <div class="segmented" role="group" aria-label="Lease liability treatment">
+          <button type="button" class="seg-btn" id="btn-lease-incl" aria-pressed="true">Include leases</button>
+          <button type="button" class="seg-btn" id="btn-lease-excl" aria-pressed="false">Exclude leases</button>
+        </div>
+      </div>
+      <div class="quick-row" id="quick-picks">
+        <button type="button" class="chip" data-q="">All companies</button>
+        <button type="button" class="chip" data-q="NVDA">NVIDIA</button>
+        <button type="button" class="chip" data-q="GOOGL">Alphabet</button>
+        <button type="button" class="chip" data-q="TSLA">Tesla</button>
+        <button type="button" class="chip" data-q="SPCX">SpaceX</button>
+        <button type="button" class="chip" data-q="ANT">Anthropic</button>
+        <button type="button" class="chip" id="btn-filter-div" data-div="true">Divergences &amp; checks</button>
+      </div>
+    </section>
+
+    <details class="ai-drawer" id="ai-drawer">
+      <summary class="ai-summary">Use in Claude, ChatGPT, or Cursor (no install)</summary>
+      <div class="ai-body">
+        <div class="endpoint-row">
+          <span class="endpoint-label">Remote MCP URL (Claude / Cursor / Antigravity)</span>
+          <div class="endpoint-copy">
+            <code class="mono" id="mcp-url">https://mizan.mazen.au/mcp</code>
+            <button type="button" class="btn btn-sm" data-copy="mcp-url">Copy</button>
+          </div>
+        </div>
+        <div class="endpoint-row">
+          <span class="endpoint-label">OpenAPI schema (ChatGPT Custom GPT Actions)</span>
+          <div class="endpoint-copy">
+            <code class="mono" id="openapi-url">https://mizan.mazen.au/openapi.json</code>
+            <button type="button" class="btn btn-sm" data-copy="openapi-url">Copy</button>
+          </div>
+        </div>
+      </div>
+    </details>
+
+    <div class="error-banner" id="error-banner" role="alert" hidden>
+      <span class="error-dot" aria-hidden="true"></span>
+      <span id="error-text"></span>
+    </div>
+
+    <section id="detail-panel" class="detail-panel" hidden aria-live="polite">
+      <div class="detail-head">
+        <div>
+          <h2 id="detail-title"></h2>
+          <p class="detail-meta" id="detail-meta"></p>
+        </div>
+        <button type="button" class="btn btn-sm" id="btn-close-detail">Back to list</button>
+      </div>
+      <div class="standards-grid" id="detail-standards"></div>
+      <div class="detail-foot" id="detail-foot"></div>
+    </section>
+
+    <section class="matrix-section" aria-labelledby="matrix-caption">
+      <p class="inline-metrics" id="result-summary"></p>
+      <div tabindex="0" role="region" aria-labelledby="matrix-caption" class="table-wrapper">
+        <table class="data-table" id="matrix-table">
+          <caption id="matrix-caption" class="sr-only">Side-by-side Shariah compliance comparison across standards</caption>
+          <thead>
+            <tr>
+              <th>Company</th>
+              <th>Period</th>
+              <th>AAOIFI SS 21/59</th>
+              <th>DJIM Feb 2026</th>
+              <th class="num">Purification %</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody id="matrix-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <p>Apache-2.0 open source · Public SEC EDGAR data + illustrative BYOD market caps · Informational only, not a fatwa or investment advice. <a href="https://mazen.au" target="_blank" rel="noopener">mazen.au</a></p>
+  </footer>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
