@@ -1,0 +1,72 @@
+[
+  {
+    "ticker": "AAPL",
+    "cik": "0000320193",
+    "market_cap": "3450000000000",
+    "currency": "USD",
+    "exchange": "NASDAQ",
+    "as_of_date": "2026-12-29",
+    "company_name": "Apple Inc.",
+    "industry": "Consumer Electronics",
+    "gics_group": "Technology Hardware & Equipment",
+    "business_summary": "Designs, manufactures, and markets smartphones, personal computers, tablets, wearables, and accessories worldwide.",
+    "non_permissible_activity_revenue": "0",
+    "provenance_note": "caller-supplied BYOD market cap (illustrative)"
+  },
+  {
+    "ticker": "GOOGL",
+    "cik": "0001652044",
+    "market_cap": "2300000000000",
+    "currency": "USD",
+    "exchange": "NASDAQ",
+    "as_of_date": "2026-12-29",
+    "company_name": "Alphabet Inc.",
+    "industry": "Interactive Media & Services",
+    "gics_group": "Media & Entertainment",
+    "business_summary": "Operates Google Search, YouTube, Android, Google Cloud, and Other Bets technology platforms globally.",
+    "non_permissible_activity_revenue": "0",
+    "provenance_note": "caller-supplied BYOD market cap (illustrative)"
+  },
+  {
+    "ticker": "MSFT",
+    "cik": "0000789019",
+    "market_cap": "3150000000000",
+    "currency": "USD",
+    "exchange": "NASDAQ",
+    "as_of_date": "2026-12-29",
+    "company_name": "Microsoft Corporation",
+    "industry": "Systems Software",
+    "gics_group": "Software & Services",
+    "business_summary": "Develops and supports software, services, devices, and cloud infrastructure solutions worldwide.",
+    "non_permissible_activity_revenue": "0",
+    "provenance_note": "caller-supplied BYOD market cap (illustrative)"
+  },
+  {
+    "ticker": "JNJ",
+    "cik": "0000200406",
+    "market_cap": "380000000000",
+    "currency": "USD",
+    "exchange": "NYSE",
+    "as_of_date": "2026-12-29",
+    "company_name": "Johnson & Johnson",
+    "industry": "Pharmaceuticals",
+    "gics_group": "Pharmaceuticals, Biotechnology & Life Sciences",
+    "business_summary": "Researches, develops, manufactures, and sells healthcare products in Innovative Medicine and MedTech.",
+    "non_permissible_activity_revenue": "0",
+    "provenance_note": "caller-supplied BYOD market cap (illustrative)"
+  },
+  {
+    "ticker": "TSLA",
+    "cik": "0001318605",
+    "market_cap": "850000000000",
+    "currency": "USD",
+    "exchange": "NASDAQ",
+    "as_of_date": "2026-12-29",
+    "company_name": "Tesla, Inc.",
+    "industry": "Automobile Manufacturers",
+    "gics_group": "Automobiles & Components",
+    "business_summary": "Designs, develops, manufactures, leases, and sells electric vehicles and energy generation and storage systems.",
+    "non_permissible_activity_revenue": "0",
+    "provenance_note": "caller-supplied BYOD market cap (illustrative)"
+  }
+]

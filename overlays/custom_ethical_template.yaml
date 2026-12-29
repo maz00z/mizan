@@ -1,0 +1,12 @@
+id: "CUSTOM_ETHICAL_TEMPLATE"
+name: "Custom Ethical Policy Overlay Template"
+description: "Composable policy overlay for user-selected ethical, supply-chain, or fossil-fuel exclusions. Evaluated strictly separately from doctrinal Shariah StandardVerdict outputs."
+blocked_industries:
+  - "thermal-coal"
+  - "fossil-fuel-extraction"
+blocked_keywords:
+  - "thermal coal"
+  - "forced labor"
+  - "controversial supply chain"
+blocked_gics_groups: []
+ratio_rules: []

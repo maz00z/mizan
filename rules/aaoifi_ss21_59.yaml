@@ -1,0 +1,210 @@
+schema_version: "1.0.0"
+id: "AAOIFI_SS21_59"
+name: "AAOIFI Shari'ah Standard No. 21 (as amended by SS 59)"
+provider: "AAOIFI"
+version: "21.59.0"
+
+review:
+  status: unreviewed
+
+source_evidence:
+  - id: se_aaoifi_ss21_3_4
+    edition: "AAOIFI Shari'ah Standard No. 21 (Financial Papers: Shares and Bonds)"
+    locator: "Section 3/4 (3/4/1-3/4/4), corporate equity screening criteria"
+    url: "https://aaoifi.com/e-standards/?lang=en"
+    resolution: explicit
+  - id: se_aaoifi_ss59
+    edition: "AAOIFI Shari'ah Standard No. 59 (Sale of Debt)"
+    locator: "Amendments superseding the SS 21 receivables/liquidity screen"
+    url: "https://aaoifi.com/e-standards/?lang=en"
+    resolution: explicit
+
+business_exclusions:
+  - id: excl_conventional_banking
+    category: "conventional_banking"
+    blocked_industries:
+      - "conventional-banking"
+      - "commercial-banking"
+      - "investment-banking"
+      - "credit-services"
+      - "mortgage-finance"
+      - "consumer-finance"
+    blocked_keywords:
+      - "conventional bank"
+      - "commercial bank"
+      - "interest-based lending"
+      - "mortgage lender"
+      - "consumer lending"
+      - "payday lending"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: excl_conventional_insurance
+    category: "insurance"
+    blocked_industries:
+      - "conventional-insurance"
+      - "life-insurance"
+      - "property-casualty-insurance"
+      - "reinsurance"
+    blocked_keywords:
+      - "conventional insurance"
+      - "life insurance"
+      - "property and casualty insurance"
+      - "reinsurance"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: excl_alcohol
+    category: "alcohol"
+    blocked_industries:
+      - "beverages-brewers"
+      - "beverages-wineries-distilleries"
+      - "alcohol-production"
+    blocked_keywords:
+      - "alcoholic beverage"
+      - "brewery"
+      - "winery"
+      - "distillery"
+      - "spirits"
+      - "liquor"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: excl_pork
+    category: "pork"
+    blocked_industries:
+      - "pork-production"
+      - "non-halal-meat-processing"
+    blocked_keywords:
+      - "pork"
+      - "swine"
+      - "ham"
+      - "bacon"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: excl_tobacco
+    category: "tobacco"
+    blocked_industries:
+      - "tobacco"
+    blocked_keywords:
+      - "tobacco"
+      - "cigarette"
+      - "cigar"
+      - "vaping"
+      - "e-cigarette"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: excl_gambling
+    category: "gambling"
+    blocked_industries:
+      - "gambling"
+      - "casinos-gaming"
+      - "sports-betting"
+    blocked_keywords:
+      - "gambling"
+      - "casino"
+      - "sportsbook"
+      - "lottery"
+      - "wagering"
+      - "betting"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: excl_adult_entertainment
+    category: "adult_entertainment"
+    blocked_industries:
+      - "adult-entertainment"
+    blocked_keywords:
+      - "adult entertainment"
+      - "pornography"
+      - "adult content"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: excl_weapons
+    category: "weapons"
+    blocked_industries:
+      - "aerospace-defense-weapons"
+      - "weapons-munitions"
+    blocked_keywords:
+      - "firearms"
+      - "ammunition"
+      - "munitions"
+      - "nuclear weapons"
+      - "cluster munitions"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+ratio_rules:
+  - id: debt_ratio
+    name: "Interest-Bearing Debt to Market Capitalization"
+    numerator:
+      op: lease_branch
+      inclusive:
+        op: input
+        key: total_interest_bearing_debt
+      exclusive:
+        op: clamp_min
+        expr:
+          op: sub
+          left:
+            op: input
+            key: total_interest_bearing_debt
+          right:
+            op: input
+            key: ifrs16_lease_liabilities
+        min: "0"
+    denominator:
+      op: input
+      key: market_cap
+    comparator: lt
+    threshold: "0.30"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+  - id: interest_bearing_cash_ratio
+    name: "Interest-Bearing Cash and Deposits to Market Capitalization"
+    numerator:
+      op: clamp_min
+      expr:
+        op: sub
+        left:
+          op: input
+          key: cash_and_sti
+        right:
+          op: input
+          key: non_interest_cash
+      min: "0"
+    denominator:
+      op: input
+      key: market_cap
+    comparator: lt
+    threshold: "0.30"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+    doubt_if_unverified_flags:
+      - "treasury_cash_footnote"
+
+  - id: non_permissible_income_ratio
+    name: "Non-Permissible Income to Total Revenue"
+    numerator:
+      op: add
+      terms:
+        - op: input
+          key: non_permissible_activity_revenue
+        - op: input
+          key: interest_income_operating
+        - op: input
+          key: interest_income_non_operating
+    denominator:
+      op: input
+      key: total_revenue
+    comparator: lt
+    threshold: "0.05"
+    provenance_ref: "se_aaoifi_ss21_3_4"
+
+purification_numerator:
+  op: add
+  terms:
+    - op: input
+      key: non_permissible_activity_revenue
+    - op: input
+      key: interest_income_operating
+    - op: input
+      key: interest_income_non_operating
+
+purification_denominator:
+  op: input
+  key: total_revenue

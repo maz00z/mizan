@@ -1,0 +1,19 @@
+[package]
+name = "mizan-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Single-binary CLI and read-only stdio MCP server for mizan"
+
+[[bin]]
+name = "mizan"
+path = "src/main.rs"
+
+[dependencies]
+chrono.workspace = true
+clap.workspace = true
+mizan-core = { path = "../mizan-core" }
+rust_decimal.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

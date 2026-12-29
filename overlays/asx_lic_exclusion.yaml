@@ -1,0 +1,13 @@
+id: "ASX_LIC_EXCLUSION"
+name: "ASX LIC and Asset-Manager Look-Through Exclusion"
+description: "ADR-010 policy overlay flagging ASX Listed Investment Companies, Listed Investment Trusts, closed-end funds, and asset managers requiring underlying holdings look-through."
+blocked_industries:
+  - "asset-management"
+  - "closed-end-fund"
+blocked_keywords:
+  - "listed investment company"
+  - "listed investment trust"
+blocked_gics_groups:
+  - "Not Applic"
+  - "Class Pend"
+ratio_rules: []

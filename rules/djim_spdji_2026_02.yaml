@@ -1,0 +1,174 @@
+schema_version: "1.0.0"
+id: "DJIM_SPDJI_2026_02"
+name: "Dow Jones Islamic Market Index"
+provider: "S&P Dow Jones Indices"
+version: "2026-02"
+
+review:
+  status: unreviewed
+
+source_evidence:
+  - id: se_2026_appendix_a_ratio
+    edition: "Dow Jones Islamic Market Indices Methodology (February 2026)"
+    locator: "Appendix A, PDF 33 / printed 32"
+    url: "https://www.spglobal.com/spdji/en/documents/methodologies/methodology-dj-islamic-market-indices.pdf"
+    resolution: explicit
+  - id: se_2026_appendix_a_sectors
+    edition: "Dow Jones Islamic Market Indices Methodology (February 2026)"
+    locator: "Appendix A, PDF 32 / printed 31"
+    url: "https://www.spglobal.com/spdji/en/documents/methodologies/methodology-dj-islamic-market-indices.pdf"
+    resolution: explicit
+  - id: se_2026_appendix_e_change
+    edition: "Dow Jones Islamic Market Indices Methodology (February 2026)"
+    locator: "Appendix E, PDF 40-41 / printed 39-40"
+    url: "https://www.spglobal.com/spdji/en/documents/methodologies/methodology-dj-islamic-market-indices.pdf"
+    resolution: explicit
+
+business_exclusions:
+  - id: excl_alcohol
+    category: "alcohol"
+    blocked_industries:
+      - "beverages-brewers"
+      - "beverages-wineries-distilleries"
+      - "alcohol-production"
+    blocked_keywords:
+      - "alcoholic beverage"
+      - "brewery"
+      - "winery"
+      - "distillery"
+      - "spirits"
+      - "liquor"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+  - id: excl_tobacco
+    category: "tobacco"
+    blocked_industries:
+      - "tobacco"
+      - "recreational-cannabis"
+    blocked_keywords:
+      - "tobacco"
+      - "cigarette"
+      - "cigar"
+      - "vaping"
+      - "e-cigarette"
+      - "recreational cannabis"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+  - id: excl_pork
+    category: "pork"
+    blocked_industries:
+      - "pork-production"
+      - "non-halal-meat-processing"
+    blocked_keywords:
+      - "pork"
+      - "swine"
+      - "ham"
+      - "bacon"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+  - id: excl_conventional_financial_services
+    category: "conventional_financial_services"
+    blocked_industries:
+      - "conventional-banking"
+      - "commercial-banking"
+      - "investment-banking"
+      - "conventional-insurance"
+      - "credit-services"
+      - "mortgage-finance"
+      - "consumer-finance"
+    blocked_keywords:
+      - "conventional bank"
+      - "commercial bank"
+      - "conventional insurance"
+      - "interest-based lending"
+      - "mortgage lender"
+      - "reinsurance"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+  - id: excl_weapons
+    category: "weapons"
+    blocked_industries:
+      - "aerospace-defense-weapons"
+      - "weapons-munitions"
+    blocked_keywords:
+      - "firearms"
+      - "ammunition"
+      - "munitions"
+      - "spyware"
+      - "non-defense weapons"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+  - id: excl_gambling
+    category: "gambling"
+    blocked_industries:
+      - "gambling"
+      - "casinos-gaming"
+      - "sports-betting"
+    blocked_keywords:
+      - "gambling"
+      - "casino"
+      - "sportsbook"
+      - "lottery"
+      - "wagering"
+      - "betting"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+  - id: excl_adult_entertainment
+    category: "adult_entertainment"
+    blocked_industries:
+      - "adult-entertainment"
+    blocked_keywords:
+      - "adult entertainment"
+      - "pornography"
+      - "adult content"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+ratio_rules:
+  - id: leverage_ratio
+    name: "Leverage Compliance (Interest-Bearing Debt to 24-Month Average Market Cap)"
+    numerator:
+      op: input
+      key: total_interest_bearing_debt
+    denominator:
+      op: input
+      key: market_cap_24m_avg
+    comparator: lt
+    threshold: "0.33"
+    hysteresis:
+      exit_band_pp: "0.02"
+      exit_consecutive_periods: 3
+      reentry_consecutive_periods: 3
+      allow_immediate_reentry: false
+    provenance_ref: "se_2026_appendix_a_ratio"
+
+  - id: non_permissible_revenue_ratio
+    name: "Non-Permissible Revenue Tolerance"
+    numerator:
+      op: add
+      terms:
+        - op: input
+          key: non_permissible_activity_revenue
+        - op: input
+          key: interest_income_operating
+        - op: input
+          key: interest_income_non_operating
+    denominator:
+      op: input
+      key: total_revenue
+    comparator: lt
+    threshold: "0.05"
+    provenance_ref: "se_2026_appendix_a_sectors"
+
+purification_numerator:
+  op: add
+  terms:
+    - op: input
+      key: non_permissible_activity_revenue
+    - op: input
+      key: interest_income_operating
+    - op: input
+      key: interest_income_non_operating
+
+purification_denominator:
+  op: input
+  key: total_revenue

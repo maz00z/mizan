@@ -1,0 +1,46 @@
+[
+  {
+    "lot_id": "AAPL-LOT-01",
+    "ticker": "AAPL",
+    "fiscal_year": "FY2026",
+    "acquired_date": "2025-09-29",
+    "shares_held_on_ex_div": "100",
+    "holding_days_in_fy": 365,
+    "days_in_fy": 365,
+    "dividend_received_base": "154.00",
+    "filing_to_base_fx": "1.54"
+  },
+  {
+    "lot_id": "AAPL-LOT-02-DRP",
+    "ticker": "AAPL",
+    "fiscal_year": "FY2026",
+    "acquired_date": "2026-05-15",
+    "shares_held_on_ex_div": "0.4215",
+    "holding_days_in_fy": 135,
+    "days_in_fy": 365,
+    "dividend_received_base": "0.33",
+    "filing_to_base_fx": "1.54"
+  },
+  {
+    "lot_id": "MSFT-LOT-01",
+    "ticker": "MSFT",
+    "fiscal_year": "FY2026",
+    "acquired_date": "2026-01-12",
+    "shares_held_on_ex_div": "45",
+    "holding_days_in_fy": 170,
+    "days_in_fy": 365,
+    "dividend_received_base": "114.70",
+    "filing_to_base_fx": "1.54"
+  },
+  {
+    "lot_id": "JNJ-LOT-01",
+    "ticker": "JNJ",
+    "fiscal_year": "FY2025",
+    "acquired_date": "2024-12-30",
+    "shares_held_on_ex_div": "60",
+    "holding_days_in_fy": 365,
+    "days_in_fy": 365,
+    "dividend_received_base": "458.30",
+    "filing_to_base_fx": "1.54"
+  }
+]
