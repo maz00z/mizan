@@ -1,5 +1,5 @@
 export interface Env {
-  ASSETS: Fetcher;
+  ASSETS?: Fetcher;
 }
 
 type Verdict = "compliant" | "non_compliant" | "doubtful";
@@ -80,13 +80,57 @@ interface JsonRpcRequest {
   params?: Record<string, unknown>;
 }
 
-const BUNDLE_PRIMARY_URL =
-  "https://raw.githubusercontent.com/maz00z/mizan/main/examples/public_matrix_bundle.json";
-const BUNDLE_FALLBACK_URL =
-  "https://raw.githubusercontent.com/maz00z/mizan/feat/edge-mcp-and-edgar/examples/public_matrix_bundle.json";
+const RAW_BASE_PRIMARY =
+  "https://raw.githubusercontent.com/maz00z/mizan/main";
+const RAW_BASE_FALLBACK =
+  "https://raw.githubusercontent.com/maz00z/mizan/feat/edge-mcp-and-edgar";
 const BUNDLE_CACHE_KEY = "https://mizan-internal.cache/public_matrix_bundle.json";
 const BUNDLE_TTL_SECONDS = 3600;
 const MCP_PROTOCOL_VERSION = "2024-11-05";
+
+const STATIC_ASSETS: Record<string, { file: string; contentType: string }> = {
+  "/": { file: "worker/public/index.html", contentType: "text/html; charset=utf-8" },
+  "/index.html": { file: "worker/public/index.html", contentType: "text/html; charset=utf-8" },
+  "/styles.css": { file: "worker/public/styles.css", contentType: "text/css; charset=utf-8" },
+  "/app.js": { file: "worker/public/app.js", contentType: "application/javascript; charset=utf-8" },
+};
+
+async function fetchRawWithFallback(relPath: string): Promise<Response> {
+  const opts = { headers: { "User-Agent": "mizan-edge/0.1.1 (+https://mizan.mazen.au)" } };
+  let upstream = await fetch(`${RAW_BASE_PRIMARY}/${relPath}`, opts);
+  if (!upstream.ok) {
+    upstream = await fetch(`${RAW_BASE_FALLBACK}/${relPath}`, opts);
+  }
+  return upstream;
+}
+
+async function serveStaticAsset(pathname: string, ctx: ExecutionContext): Promise<Response> {
+  const entry = STATIC_ASSETS[pathname];
+  if (!entry) {
+    return new Response("Not found", { status: 404 });
+  }
+  const cache = caches.default;
+  const cacheKey = new Request(`https://mizan-internal.cache/asset/${entry.file}`, { method: "GET" });
+  const cached = await cache.match(cacheKey);
+  if (cached) {
+    return cached;
+  }
+  const upstream = await fetchRawWithFallback(entry.file);
+  if (!upstream.ok) {
+    return new Response(`Asset unavailable (HTTP ${upstream.status})`, { status: 502 });
+  }
+  const body = await upstream.text();
+  const resp = new Response(body, {
+    status: 200,
+    headers: {
+      "Content-Type": entry.contentType,
+      "Cache-Control": `public, max-age=${BUNDLE_TTL_SECONDS}`,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+  ctx.waitUntil(cache.put(cacheKey, resp.clone()));
+  return resp;
+}
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -128,14 +172,7 @@ async function fetchBundle(ctx: ExecutionContext): Promise<MatrixBundle> {
     }
   }
 
-  let upstream = await fetch(BUNDLE_PRIMARY_URL, {
-    headers: { "User-Agent": "mizan-edge/0.1.1 (+https://mizan.mazen.au)" },
-  });
-  if (!upstream.ok) {
-    upstream = await fetch(BUNDLE_FALLBACK_URL, {
-      headers: { "User-Agent": "mizan-edge/0.1.1 (+https://mizan.mazen.au)" },
-    });
-  }
+  const upstream = await fetchRawWithFallback("examples/public_matrix_bundle.json");
   if (!upstream.ok) {
     throw new Error(`Failed to fetch public_matrix_bundle.json (HTTP ${upstream.status})`);
   }
@@ -508,6 +545,9 @@ export default {
       return jsonResp({ error: message }, 502);
     }
 
-    return env.ASSETS.fetch(request);
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+    return serveStaticAsset(path, ctx);
   },
 };
