@@ -1,0 +1,24 @@
+name: Rule Correction / Filing Edge Case
+description: Report a standard threshold/locator correction, XBRL tag edge case, or purification bug.
+labels: ["bug"]
+body:
+  - type: input
+    id: standard_or_ticker
+    attributes:
+      label: Standard or Ticker / Filing
+      placeholder: "AAOIFI SS 21/59 or GOOGL FY2025 10-K"
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Official source citation (URL, edition, page/section locator)
+      placeholder: "Methodology PDF edition + section/page number (do not paste verbatim copyrighted text)"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. actual mizan output
+    validations:
+      required: true

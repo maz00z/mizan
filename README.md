@@ -1,69 +1,61 @@
 # mizan
 
-> **Important Notice — Not a Fatwa · Not Financial Advice · Public-Data-Only**
->
-> `mizan` is an open-source, deterministic, rules-as-code quantitative Shariah equity screening and income purification engine. Its outputs are **not a fatwa**, do not represent endorsement by any Shariah supervisory board, and are **not financial, investment, legal, or tax advice**. All screening operates solely on user-supplied public filing data (e.g., SEC EDGAR XBRL, ASX/SEDAR+ public disclosures)—with **zero** proprietary vendor scraping (no Yahoo Finance, no FMP). Always consult a qualified Shariah scholar and licensed professional advisor before acting.
+**Auditable, public-data-only rules-as-code Shariah equity screening engine, Divergence Matrix, and per-lot purification CLI in Rust (+ read-only MCP).**
 
-## Why `mizan`?
+[![CI](https://github.com/maz00z/mizan/actions/workflows/ci.yml/badge.svg)](https://github.com/maz00z/mizan/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/maz00z/mizan?label=release)](https://github.com/maz00z/mizan/releases/latest)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-Commercial Shariah screening apps act as opaque black boxes: one app marks a stock *Halal*, another marks it *Haram*, neither shows which footnote drove the result, and almost none tie purification back to your actual tax parcels and holding periods.
+> **Not a Fatwa · Not Financial Advice · Public-Data-Only.** `mizan` mechanically applies versioned quantitative rules to user-supplied public filings (SEC EDGAR XBRL, ASX/public disclosures) with zero proprietary vendor scraping (no Yahoo Finance, no FMP). Always consult a qualified Shariah scholar and licensed advisor before acting.
 
-`mizan` replaces black-box verdicts with auditable, deterministic rules-as-code in Rust:
-
-1. **Cross-Standard Divergence Matrix** — Evaluates every filing snapshot simultaneously across multiple Shariah standards (`AAOIFI SS 21`, `S&P Shariah`, `DJIM`, `FTSE Shariah`, `MSCI Islamic`) plus composable ethical overlays, highlighting exactly *where* and *why* methodologies agree or diverge (e.g., 30% vs. 33% debt caps, market-cap vs. total-assets denominators, and IFRS 16 / ASC 842 lease inclusion vs. exclusion).
-2. **Footnote Provenance & Epistemic `DOUBTFUL` Discipline** — Every ratio rule links to an official standard edition and section locator (encoding numeric thresholds and citations without copying verbatim standard prose) and anchors both the rule manifest and filing snapshot with `BLAKE3` digests. Unverified disclosures (such as opaque cash/Treasury interest splits or ambiguous revenue lines) explicitly emit `DOUBTFUL` instead of silently passing.
-3. **Exact Base-10 Per-Lot Purification + Native `lotkit` Integration** — Computes both **Dividend-Ratio** purification and **AAOIFI SS 21 Holding-Based** purification per tax lot using `rust_decimal::Decimal` (never `f64`), surfaces separate **Non-DGR obligation notes**, and reads [`lotkit`](https://github.com/maz00z/lotkit) `PortfolioState` JSON directly over stdin (`lotkit status --json | mizan purify`).
-4. **Read-Only Local MCP Server** — Ships a zero-dependency, read-only JSON-RPC 2.0 stdio MCP server (`mizan mcp`) so AI agents can audit Divergence Matrices and purification schedules without touching mental math or mutating external state.
-
-## Quickstart
-
-### Build from Source
+### Instant Proof (Live SEC EDGAR 5-Ticker Divergence Matrix)
 
 ```bash
-cargo build --release
+mizan matrix --snapshots examples/edgar_5_snapshots.json --rules-dir rules
 ```
 
-### 1. Verify Rule Manifests & Print BLAKE3 Digests
+| Ticker | Company | Period | `AAOIFI_SS21_59` | `DJIM_SPDJI_2026_02` | Agreement / Divergence |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `AAPL` | Apple Inc. | FY2026 | `COMPLIANT` (debt 2.70%) | `COMPLIANT` (leverage 2.70%) | **AGREE** — compliant |
+| `GOOGL` | Alphabet Inc. | FY2025 | **`DOUBTFUL`** (cash/mcap 5.51%) | `COMPLIANT` (leverage 2.80%) | **DIVERGE** — unverified `treasury_cash_footnote` |
+| `MSFT` | Microsoft Corp. | FY2026 | `COMPLIANT` (debt 1.98%) | `COMPLIANT` (leverage 1.98%) | **AGREE** — compliant |
+| `JNJ` | Johnson & Johnson | FY2025 | **`DOUBTFUL`** (cash/mcap 5.29%) | `COMPLIANT` (leverage 12.98%) | **DIVERGE** — unverified `treasury_cash_footnote` |
+| `TSLA` | Tesla, Inc. | FY2025 | **`DOUBTFUL`** (cash/mcap 5.18%) | `COMPLIANT` (leverage 1.71%) | **DIVERGE** — unverified `treasury_cash_footnote` |
+
+---
+
+## 60-Second Quickstart (No Rust Toolchain Needed)
+
+Download a prebuilt single binary for **Linux (`x86_64`)**, **macOS (`arm64`)**, or **Windows (`x86_64`)** from [GitHub Releases](https://github.com/maz00z/mizan/releases/latest) (verified against `SHA256SUMS.txt`), or build from source with `cargo build --release`.
 
 ```bash
-cargo run -- verify-rules --rules-dir rules
+# 1. Verify all YAML rule manifests and print BLAKE3 provenance digests
+mizan verify-rules --rules-dir rules
+
+# 2. Inspect exact ratios, PDF locators, and why GOOGL is flagged DOUBTFUL
+mizan explain --snapshots examples/edgar_5_snapshots.json --ticker GOOGL --rules-dir rules
+
+# 3. Compare IFRS-16 lease-inclusive vs. lease-exclusive debt ratios + ethical overlays
+mizan matrix --snapshots examples/edgar_5_snapshots.json --rules-dir rules --overlays-dir overlays --lease-policy exclusive
 ```
 
-### 2. Run the Divergence Matrix Across Standards
+---
 
-```bash
-# Default IFRS-16 lease-inclusive policy
-cargo run -- matrix \
-  --snapshots examples/edgar_5_snapshots.json \
-  --rules-dir rules
+## Why `mizan` vs. Black-Box Screeners?
 
-# Compare against lease-exclusive policy and ethical overlays
-cargo run -- matrix \
-  --snapshots examples/edgar_5_snapshots.json \
-  --rules-dir rules \
-  --overlays-dir overlays \
-  --lease-policy exclusive
-```
+| Capability | Commercial Apps (`$100–$200/yr`) | `mizan` (`$0`, Apache-2.0) |
+| :--- | :---: | :---: |
+| One verdict per standard (**Divergence Matrix**, never merged) | Single black-box badge | **Yes** (`AAOIFI SS 21/59`, `DJIM Feb 2026`, extensible YAML) |
+| Explicit `DOUBTFUL` epistemic state on unverified cash/Treasury footnotes | Silently guessed | **Yes** (`treasury_cash_footnote` + interest double-count guard) |
+| IFRS-16 / ASC 842 lease toggle (`--lease-policy inclusive\|exclusive`) | Hidden | **Yes** (exact `rust_decimal` AST supporting `sub`/`clamp_min`) |
+| Composable user overlays (ASX LIC exclusion, custom ethics) kept separate from standards | Mixed or absent | **Yes** (`overlays/` evaluated in separate `overlay_verdicts` block) |
+| Per-lot Dividend-Ratio + AAOIFI SS 21 Holding-Based purification | Rough estimate | **Yes** — pipes directly off [`lotkit`](https://github.com/maz00z/lotkit) JSON parcels |
 
-### 3. Explain Per-Rule Ratios, Footnote Provenance & Divergence
+---
 
-```bash
-cargo run -- explain \
-  --snapshots examples/edgar_5_snapshots.json \
-  --ticker AAPL \
-  --rules-dir rules
-```
+## Composing `lotkit` + `mizan` for Per-Lot Purification
 
-### 4. Screen a Single Snapshot (Markdown or JSON)
-
-```bash
-cargo run -- screen \
-  --snapshot examples/edgar_5_snapshots.json \
-  --rules-dir rules \
-  --json
-```
-
-### 5. Per-Lot Purification Piped Directly from `lotkit`
+AAOIFI SS 21 holding-based purification requires exact share-day weights across DRPs, splits, and partial sales. `mizan purify` reads [`lotkit`](https://github.com/maz00z/lotkit) `PortfolioState` JSON directly over stdin:
 
 ```bash
 lotkit status --events portfolio.jsonl --json | \
@@ -76,15 +68,26 @@ lotkit status --events portfolio.jsonl --json | \
     --base-currency AUD
 ```
 
-Or pass explicit `LotPurificationInput` JSON (`--lots lots.json`) or pre-evaluated `StandardVerdict` JSON (`--verdicts verdicts.json`).
+---
 
-### 6. Import `hujja` v2 YAML Standards
+<details>
+<summary><strong>More CLI Commands (Single Snapshot, hujja v2 Import, Python EDGAR/ASX Adapters)</strong></summary>
 
 ```bash
-cargo run -- import-hujja --file standard_hujja_v2.yaml --json
+# Screen a single snapshot as JSON
+mizan screen --snapshot examples/edgar_5_snapshots.json --rules-dir rules --json
+
+# Import a halhoulmhamed-droid/hujja v2.0.0 YAML standard into mizan format
+mizan import-hujja --file standard_hujja_v2.yaml --json
+
+# Refresh live SEC EDGAR XBRL snapshots (public-domain data.sec.gov + BYOD market caps)
+cd adapters && uv run python -m mizan_adapters.edgar_xbrl --byod ../examples/byod_market_caps.json --out ../examples/edgar_5_snapshots.json
 ```
 
-## Read-Only MCP Server (Antigravity, Claude Desktop, Cursor, Codex)
+</details>
+
+<details>
+<summary><strong>Read-Only Stdio MCP Server & Agent Skill</strong></summary>
 
 `mizan mcp` exposes a read-only, line-delimited JSON-RPC 2.0 stdio MCP server (`protocolVersion: "2024-11-05"`):
 
@@ -99,25 +102,15 @@ cargo run -- import-hujja --file standard_hujja_v2.yaml --json
 }
 ```
 
-Exposed read-only tools:
-- `mizan_screen_snapshot` — screen a single `FilingSnapshot` across configured standards and overlays.
-- `mizan_compare_standards` — evaluate a batch of snapshots into a full cross-standard Divergence Matrix.
-- `mizan_explain_divergence` — return per-rule observed ratios, thresholds, provenance locators, doubtful reasons, and BLAKE3 hashes for a ticker.
-- `mizan_compute_purification` — compute per-lot Dividend-Ratio and AAOIFI SS 21 Holding-Based purification from explicit lots or `lotkit` `PortfolioState` JSON.
+Tools exposed (read-only): `mizan_screen_snapshot`, `mizan_compare_standards`, `mizan_explain_divergence`, `mizan_compute_purification`. Bundled agent skill: [`skills/mizan/SKILL.md`](skills/mizan/SKILL.md).
 
-An agent skill is bundled at [`skills/mizan/SKILL.md`](skills/mizan/SKILL.md).
+</details>
 
-## Engineering Guarantees
+## Verification & Attribution
 
-- **Exact Base-10 Arithmetic:** All ratios, thresholds, hysteresis bands, FX conversions, and purification amounts use `rust_decimal::Decimal` — never `f64`.
-- **Panic-Free Production Builds:** Every crate enforces `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]` and builds cleanly under `cargo clippy --workspace --all-targets -- -D warnings`.
-- **Cryptographic Provenance:** Every evaluation anchors rule manifests and filing snapshots with `BLAKE3` digests.
-- **100% Local & Offline Core:** The Rust engine and CLI make zero network requests and emit zero telemetry.
-
-## Attribution & Interoperability
-
-`mizan` acknowledges [`halhoulmhamed-droid/hujja`](https://github.com/halhoulmhamed-droid/hujja) (Apache-2.0) for pioneering structured documentary provenance concepts in open-source Islamic finance screening, and provides first-class `hujja` v2 YAML import interoperability via `mizan import-hujja`.
+- **Exact Base-10 Arithmetic & Invariants:** `rust_decimal::Decimal` everywhere, `#![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]`, `cargo clippy --workspace --all-targets -- -D warnings`, `proptest` invariants in [`crates/mizan-core/tests/invariants.rs`](crates/mizan-core/tests/invariants.rs), and `pyright` strict + `ruff` + `pytest` on [`adapters/`](adapters/).
+- **Attribution:** `mizan` acknowledges [`halhoulmhamed-droid/hujja`](https://github.com/halhoulmhamed-droid/hujja) (Apache-2.0) for pioneering structured documentary provenance concepts in open-source Islamic finance screening, and ships first-class `hujja` v2 YAML import interoperability (`mizan import-hujja`).
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE).
+[Apache License, Version 2.0](LICENSE) · See [CHANGELOG.md](CHANGELOG.md) and [CONTRIBUTING.md](CONTRIBUTING.md).
