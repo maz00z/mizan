@@ -355,3 +355,72 @@ def test_example_fixtures_validate_against_models() -> None:
         facts = facts_adapter.validate_python(snap_raw["facts"])
         for val in facts.values():
             assert isinstance(val, str)
+
+
+def test_nvda_captures_available_for_sale_debt_securities_tag() -> None:
+    from mizan_adapters.edgar_xbrl import SecCompanyFacts, normalize_company_facts
+
+    payload = {
+        "cik": 1045810,
+        "entityName": "NVIDIA CORP",
+        "facts": {
+            "us-gaap": {
+                "Assets": {"units": {"USD": [{"end": "2026-01-25", "val": 110000000000, "accn": "0001-26-0001", "fy": 2026, "fp": "FY", "form": "10-K", "filed": "2026-02-25"}]}},
+                "StockholdersEquity": {"units": {"USD": [{"end": "2026-01-25", "val": 79000000000, "accn": "0001-26-0001", "fy": 2026, "fp": "FY", "form": "10-K", "filed": "2026-02-25"}]}},
+                "CashAndCashEquivalentsAtCarryingValue": {"units": {"USD": [{"end": "2026-01-25", "val": 10605000000, "accn": "0001-26-0001", "fy": 2026, "fp": "FY", "form": "10-K", "filed": "2026-02-25"}]}},
+                "AvailableForSaleSecuritiesDebtSecurities": {"units": {"USD": [{"end": "2026-01-25", "val": 36200000000, "accn": "0001-26-0001", "fy": 2026, "fp": "FY", "form": "10-K", "filed": "2026-02-25"}]}},
+                "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": [{"start": "2025-01-27", "end": "2026-01-25", "val": 215938000000, "accn": "0001-26-0001", "fy": 2026, "fp": "FY", "form": "10-K", "filed": "2026-02-25"}]}},
+                "InvestmentIncomeInterest": {"units": {"USD": [{"start": "2025-01-27", "end": "2026-01-25", "val": 2300000000, "accn": "0001-26-0001", "fy": 2026, "fp": "FY", "form": "10-K", "filed": "2026-02-25"}]}},
+            }
+        },
+    }
+    facts = SecCompanyFacts.model_validate(payload)
+    byod = ByodMarketCap(
+        ticker="NVDA",
+        cik=1045810,
+        market_cap=Decimal("3400000000000"),
+        as_of_date=date(2026, 12, 29),
+    )
+    snap = normalize_company_facts(facts, byod)
+    assert snap.facts["short_term_investments"] == Decimal("36200000000")
+    assert snap.facts["cash_and_sti"] == Decimal("46805000000")
+
+
+def test_interim_10q_fallback_and_prospectus_placeholder() -> None:
+    from mizan_adapters.edgar_xbrl import (
+        SecCompanyFacts,
+        build_prospectus_placeholder_snapshot,
+        normalize_company_facts,
+    )
+
+    spcx_payload = {
+        "cik": 1181412,
+        "entityName": "SpaceX",
+        "facts": {
+            "us-gaap": {
+                "Assets": {"units": {"USD": [{"end": "2026-09-30", "val": 254045000000, "accn": "0002-26-0001", "fy": 2026, "fp": "Q3", "form": "10-Q", "filed": "2026-10-29"}]}},
+                "StockholdersEquity": {"units": {"USD": [{"end": "2026-09-30", "val": 160000000000, "accn": "0002-26-0001", "fy": 2026, "fp": "Q3", "form": "10-Q", "filed": "2026-10-29"}]}},
+                "CashAndCashEquivalentsAtCarryingValue": {"units": {"USD": [{"end": "2026-09-30", "val": 51294000000, "accn": "0002-26-0001", "fy": 2026, "fp": "Q3", "form": "10-Q", "filed": "2026-10-29"}]}},
+                "LongTermDebt": {"units": {"USD": [{"end": "2026-09-30", "val": 37861000000, "accn": "0002-26-0001", "fy": 2026, "fp": "Q3", "form": "10-Q", "filed": "2026-10-29"}]}},
+                "RevenueFromContractWithCustomerExcludingAssessedTax": {"units": {"USD": [{"start": "2026-01-01", "end": "2026-09-30", "val": 27083000000, "accn": "0002-26-0001", "fy": 2026, "fp": "Q3", "form": "10-Q", "filed": "2026-10-29"}]}},
+            }
+        },
+    }
+    spcx_byod = ByodMarketCap(
+        ticker="SPCX",
+        cik=1181412,
+        market_cap=Decimal("2000000000000"),
+        as_of_date=date(2026, 12, 29),
+    )
+    spcx_snap = normalize_company_facts(SecCompanyFacts.model_validate(spcx_payload), spcx_byod)
+    assert spcx_snap.fiscal_period == "Q3-2026 (10-Q)"
+    assert "interim_or_ipo_filing" in spcx_snap.unverified_flags
+
+    ant_byod = ByodMarketCap(
+        ticker="ANT",
+        cik=2130357,
+        market_cap=Decimal("2120000000000"),
+        as_of_date=date(2026, 12, 29),
+    )
+    ant_snap = build_prospectus_placeholder_snapshot(ant_byod)
+    assert "prospectus_no_xbrl_facts" in ant_snap.unverified_flags

@@ -18,6 +18,9 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.8",
 ]
+batch = [
+    "edgartools>=3.0",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/mizan_adapters"]
